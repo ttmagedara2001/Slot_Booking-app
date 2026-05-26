@@ -20,11 +20,13 @@ export default function SlotBoard() {
   const [visualize, setVisualize] = useState(false);
   const [hasClaimed, setHasClaimed] = useState(false);
   const [flipped, setFlipped] = useState({});
+  const [totalSlots, setTotalSlots] = useState(20);
+  const [adminSlotsInput, setAdminSlotsInput] = useState('20');
 
-  // Generate shuffled grid positions once
+  // Generate shuffled grid positions for the current slot count
   const shuffledNumbers = useMemo(() => {
-    return shuffleArray(Array.from({ length: 20 }, (_, i) => i + 1));
-  }, []);
+    return shuffleArray(Array.from({ length: totalSlots }, (_, i) => i + 1));
+  }, [totalSlots]);
 
   // Initialize particle canvas animation
   useEffect(() => {
@@ -195,11 +197,32 @@ export default function SlotBoard() {
     }
   };
 
-  const takenSlots = Object.entries(slots)
-    .sort((a, b) => parseInt(a[0]) - parseInt(b[0]))
-    .map(([num, name]) => ({ number: parseInt(num), name }));
+  const handleApplySlotCount = () => {
+    const adminPassword = prompt('Admin password required:');
+    if (adminPassword !== 'admin123') {
+      setError('Invalid password');
+      return;
+    }
 
-  const availableSlots = 20 - takenSlots.length;
+    const nextValue = parseInt(adminSlotsInput, 10);
+    if (Number.isNaN(nextValue) || nextValue < 1 || nextValue > 200) {
+      setError('Slot count must be a number between 1 and 200.');
+      return;
+    }
+
+    setTotalSlots(nextValue);
+    setHasClaimed(false);
+    setFlipped({});
+    setVisualize(false);
+    setError('');
+  };
+
+  const takenSlots = Object.entries(slots)
+    .map(([num, name]) => ({ number: parseInt(num, 10), name }))
+    .filter(({ number }) => number >= 1 && number <= totalSlots)
+    .sort((a, b) => a.number - b.number);
+
+  const availableSlots = Math.max(totalSlots - takenSlots.length, 0);
 
   return (
     <div className="slot-board-wrapper">
@@ -255,6 +278,26 @@ export default function SlotBoard() {
             </div>
           </div>
 
+          <div className="admin-controls">
+            <div className="admin-input-group">
+              <label className="admin-label" htmlFor="admin-slot-count">
+                Total Slots
+              </label>
+              <input
+                id="admin-slot-count"
+                type="number"
+                min="1"
+                max="200"
+                value={adminSlotsInput}
+                onChange={(e) => setAdminSlotsInput(e.target.value)}
+                className="admin-input"
+              />
+            </div>
+            <button type="button" className="btn btn-secondary" onClick={handleApplySlotCount}>
+              Apply Slots
+            </button>
+          </div>
+
           {/* Error Message */}
           {error && <div className="error-message">{error}</div>}
 
@@ -267,7 +310,7 @@ export default function SlotBoard() {
           ) : visualize ? (
             <div className="results-view">
               <h2 className="results-title">
-                Live Results <span className="results-count">({takenSlots.length}/20)</span>
+                Live Results <span className="results-count">({takenSlots.length}/{totalSlots})</span>
               </h2>
               {takenSlots.length === 0 ? (
                 <p className="no-results">No claims yet. Be the first!</p>
@@ -292,7 +335,7 @@ export default function SlotBoard() {
             <>
               {/* Grid */}
               <div className="slots-grid">
-                {Array.from({ length: 20 }, (_, i) => i).map((gridPos) => {
+                {Array.from({ length: totalSlots }, (_, i) => i).map((gridPos) => {
                   const slotNumber = shuffledNumbers[gridPos];
                   const isClaimed = !!slots[slotNumber];
                   const isFlipped = flipped[gridPos];
