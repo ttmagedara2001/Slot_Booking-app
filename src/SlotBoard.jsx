@@ -20,8 +20,7 @@ export default function SlotBoard() {
   const [visualize, setVisualize] = useState(false);
   const [hasClaimed, setHasClaimed] = useState(false);
   const [flipped, setFlipped] = useState({});
-  const [totalSlots, setTotalSlots] = useState(20);
-  const [adminSlotsInput, setAdminSlotsInput] = useState('20');
+  const totalSlots = 11;
 
   // Generate shuffled grid positions for the current slot count
   const shuffledNumbers = useMemo(() => {
@@ -156,6 +155,11 @@ export default function SlotBoard() {
 
     const slotNumber = shuffledNumbers[gridPosition];
 
+    if (slotNumber === 1) {
+      setError('Slot #1 is already opened.');
+      return;
+    }
+
     if (slots[slotNumber]) {
       setError(`Number ${slotNumber} is already claimed!`);
       setFlipped((prev) => ({ ...prev, [gridPosition]: true }));
@@ -197,27 +201,12 @@ export default function SlotBoard() {
     }
   };
 
-  const handleApplySlotCount = () => {
-    const adminPassword = prompt('Admin password required:');
-    if (adminPassword !== 'admin123') {
-      setError('Invalid password');
-      return;
-    }
-
-    const nextValue = parseInt(adminSlotsInput, 10);
-    if (Number.isNaN(nextValue) || nextValue < 1 || nextValue > 200) {
-      setError('Slot count must be a number between 1 and 200.');
-      return;
-    }
-
-    setTotalSlots(nextValue);
-    setHasClaimed(false);
-    setFlipped({});
-    setVisualize(false);
-    setError('');
+  const normalizedSlots = {
+    ...slots,
+    1: 'Mahesha',
   };
 
-  const takenSlots = Object.entries(slots)
+  const takenSlots = Object.entries(normalizedSlots)
     .map(([num, name]) => ({ number: parseInt(num, 10), name }))
     .filter(({ number }) => number >= 1 && number <= totalSlots)
     .sort((a, b) => a.number - b.number);
@@ -278,26 +267,6 @@ export default function SlotBoard() {
             </div>
           </div>
 
-          <div className="admin-controls">
-            <div className="admin-input-group">
-              <label className="admin-label" htmlFor="admin-slot-count">
-                Total Slots
-              </label>
-              <input
-                id="admin-slot-count"
-                type="number"
-                min="1"
-                max="200"
-                value={adminSlotsInput}
-                onChange={(e) => setAdminSlotsInput(e.target.value)}
-                className="admin-input"
-              />
-            </div>
-            <button type="button" className="btn btn-secondary" onClick={handleApplySlotCount}>
-              Apply Slots
-            </button>
-          </div>
-
           {/* Error Message */}
           {error && <div className="error-message">{error}</div>}
 
@@ -318,7 +287,7 @@ export default function SlotBoard() {
                 <div className="results-grid">
                   {takenSlots.map(({ number, name }) => (
                     <div key={number} className="result-card">
-                      <span className="result-number">#{number}</span>
+                      <span className="result-number">{number}<span>. </span></span>
                       <span className="result-name">{name}</span>
                     </div>
                   ))}
@@ -337,20 +306,22 @@ export default function SlotBoard() {
               <div className="slots-grid">
                 {Array.from({ length: totalSlots }, (_, i) => i).map((gridPos) => {
                   const slotNumber = shuffledNumbers[gridPos];
-                  const isClaimed = !!slots[slotNumber];
-                  const isFlipped = flipped[gridPos];
+                  const isSlotOne = slotNumber === 1;
+                  const isClaimed = isSlotOne || !!normalizedSlots[slotNumber];
+                  const isFlipped = isSlotOne || flipped[gridPos];
+                  const slotOwner = normalizedSlots[slotNumber];
 
                   return (
                     <div key={gridPos} className="card-wrapper">
                       <button
                         onClick={() => handleClaimSlot(gridPos)}
-                        disabled={isClaimed || hasClaimed}
+                        disabled={isSlotOne || isClaimed || hasClaimed}
                         className={`card ${isFlipped || isClaimed ? 'flipped' : ''} ${
                           isClaimed ? 'claimed' : 'available'
                         }`}
                         title={
                           isClaimed
-                            ? `Claimed by ${slots[slotNumber]}`
+                            ? `Claimed by ${slotOwner}`
                             : 'Click to reveal'
                         }
                       >
@@ -361,7 +332,7 @@ export default function SlotBoard() {
                           <div className="card-back">
                             <span className="card-number">{slotNumber}</span>
                             {isClaimed && (
-                              <span className="card-owner">{slots[slotNumber]}</span>
+                              <span className="card-owner">{slotOwner}</span>
                             )}
                           </div>
                         </div>
